@@ -229,8 +229,23 @@ module.exports=class JessLivingBrainPlugin extends Plugin{
     this.addCommand({id:"refresh-jess-living-brain",name:"Refresh Jess Living Brain",callback:async()=>{for(const leaf of this.app.workspace.getLeavesOfType(VIEW))await leaf.view.refresh();new Notice("Jess Living Brain refreshed");}});
   }
   async activate(){
+    // Open in the main workspace tab, not the right sidebar. On mobile,
+    // a right leaf can leave the view cramped between Obsidian side panes.
     let leaf=this.app.workspace.getLeavesOfType(VIEW)[0];
-    if(!leaf){leaf=this.app.workspace.getRightLeaf(false)||this.app.workspace.getLeaf(true);await leaf.setViewState({type:VIEW,active:true});}
+    if(leaf){
+      const inMain=this.app.workspace.getLeavesOfType(VIEW).find(item=>item.getRoot()==="main");
+      if(inMain) leaf=inMain;
+      else {
+        const state=leaf.getViewState();
+        this.app.workspace.detachLeavesOfType(VIEW);
+        leaf=this.app.workspace.getLeaf("tab");
+        await leaf.setViewState(state);
+      }
+    } else {
+      leaf=this.app.workspace.getLeaf("tab");
+      await leaf.setViewState({type:VIEW,active:true});
+    }
+    this.app.workspace.setActiveLeaf(leaf,{focus:true});
     this.app.workspace.revealLeaf(leaf);
   }
   onunload(){this.app.workspace.detachLeavesOfType(VIEW);}

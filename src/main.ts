@@ -1,4 +1,4 @@
-import { ItemView, Notice, Plugin, WorkspaceLeaf } from "obsidian";
+import { ItemView, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 
 const VIEW_TYPE = "jess-living-brain-view";
 
@@ -263,7 +263,7 @@ class LivingBrainView extends ItemView {
     const open = actions.createEl("button", { text: "Open note", cls: "jlb-button" });
     open.addEventListener("click", () => {
       const file = this.app.vault.getAbstractFileByPath(node.path);
-      if (file) void this.app.workspace.getLeaf(false).openFile(file);
+      if (file instanceof TFile) void this.app.workspace.getLeaf(false).openFile(file);
     });
     const copy = actions.createEl("button", { text: "Copy path", cls: "jlb-button jlb-button-muted" });
     copy.addEventListener("click", async () => {

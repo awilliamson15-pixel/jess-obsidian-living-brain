@@ -1,21 +1,24 @@
 # Jess Living Brain
 
-An Obsidian-native, mobile-compatible knowledge visualisation for Jess's vault.
+An Obsidian plugin prototype that visualises the active vault as an animated, brain-inspired knowledge map.
 
-## Prototype capabilities
-- Reads Markdown files and resolved internal wikilinks from the active Obsidian vault.
-- Places notes in a brain-inspired map, with folder-derived colour and link-degree node sizing.
-- Animated cortical-style two-hemisphere rendering, glow, neural connections and touch rotation.
-- Search, tap-to-inspect, open-note, pan and zoom controls.
-- Reads through Obsidian APIs only. It does not edit, move, delete, or upload vault notes.
+## Features
+- Reads Markdown notes and resolved internal Obsidian wikilinks from the active vault.
+- Displays notes as depth-projected nodes over an anatomical-inspired twin-hemisphere brain silhouette.
+- Uses real internal links as connecting pathways.
+- Animates slow rotation and supports touch/drag rotation, scroll zoom, search, note inspection and opening notes.
+- Pauses animation when the document is hidden.
+- Does not edit, move, delete, or upload vault notes.
 
-## Current status
-This is an experimental visual prototype, not a production release and not yet validated on iOS. The renderer uses a lightweight animated canvas rather than a full Three.js/WebGL anatomical mesh. The next engineering milestone is real-device testing, performance profiling on a multi-thousand-note vault, and a proper 3D renderer if the iPhone performance budget supports it.
+## Current engineering status
+Version 0.3.0 is an experimental mobile-oriented canvas prototype. It creates a 3D-style perspective effect using canvas projection; it is not yet a true WebGL/Three.js 3D mesh and has not yet been tested inside the user's iPhone Obsidian installation. Performance and touch behaviour must be validated against a duplicate vault before production use.
 
-## Development
-- TypeScript source: src/main.ts
-- Plugin entrypoint: main.js
-- Styling: styles.css
-- Build: npm install && npm run check && npm run build
+## Manual test installation
+1. Back up the vault or make a duplicate test vault.
+2. In the test vault, create `.obsidian/plugins/jess-living-brain/`.
+3. Copy `manifest.json`, `main.js` and `styles.css` from this repository into that folder.
+4. Reload Obsidian, enable **Jess Living Brain** in Community Plugins, and open it from the ribbon icon or command palette.
+5. Test note search and opening, rotation, scrolling/zoom, and refresh. Report device and any console errors before using it in the main vault.
 
-Do not install into the only copy of a production vault. Test first in a duplicate vault and keep a backup.
+## Privacy and safety
+The plugin reads local vault metadata and note paths through Obsidian APIs. It does not send note contents to a remote service. Keep the repository private if desired. Do not install into the only copy of a production vault until testing is complete.

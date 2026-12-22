@@ -136,14 +136,70 @@ class LivingBrainView extends ItemView {
   }
 
   drawBrain(ctx,cx,cy,rx,ry){
+    // Bilateral cortical surface, viewed from above. Each hemisphere has its
+    // own irregular contour, shaded gyri and branching sulci (not a sphere).
     ctx.save();ctx.translate(cx,cy);ctx.scale(rx,ry);
-    const outline=()=>{ctx.beginPath();ctx.moveTo(0,-.78);ctx.bezierCurveTo(-.20,-.99,-.58,-.93,-.69,-.68);ctx.bezierCurveTo(-.88,-.62,-.99,-.37,-.91,-.16);ctx.bezierCurveTo(-1.02,.05,-.91,.29,-.77,.39);ctx.bezierCurveTo(-.76,.65,-.48,.83,-.27,.78);ctx.bezierCurveTo(-.12,.88,-.04,.83,0,.76);ctx.bezierCurveTo(.04,.83,.12,.88,.27,.78);ctx.bezierCurveTo(.48,.83,.76,.65,.77,.39);ctx.bezierCurveTo(.91,.29,1.02,.05,.91,-.16);ctx.bezierCurveTo(.99,-.37,.88,-.62,.69,-.68);ctx.bezierCurveTo(.58,-.93,.20,-.99,0,-.78);ctx.closePath();};
-    outline();const fill=ctx.createRadialGradient(-.28,-.34,.08,.02,.04,1.18);fill.addColorStop(0,"#c4edff");fill.addColorStop(.28,"#75c3ef");fill.addColorStop(.66,"#397bb7");fill.addColorStop(1,"#173b70");ctx.shadowColor="rgba(64,166,255,.34)";ctx.shadowBlur=25;ctx.fillStyle=fill;ctx.fill();ctx.shadowBlur=0;
-    ctx.save();outline();ctx.clip();const shade=ctx.createLinearGradient(-1,0,1,0);shade.addColorStop(0,"rgba(5,24,61,.42)");shade.addColorStop(.45,"rgba(190,235,255,.12)");shade.addColorStop(.55,"rgba(190,235,255,.12)");shade.addColorStop(1,"rgba(5,24,61,.42)");ctx.fillStyle=shade;ctx.fillRect(-1.1,-1.1,2.2,2.2);
-    ctx.beginPath();ctx.moveTo(0,-.82);ctx.bezierCurveTo(-.035,-.42,.035,-.12,0,.18);ctx.bezierCurveTo(-.025,.42,.025,.64,0,.79);ctx.strokeStyle="rgba(7,31,72,.72)";ctx.lineWidth=.018;ctx.stroke();
-    for(const side of [-1,1])for(let i=0;i<17;i++){const y=-.69+i*.084,x=side*(.16+(i%4)*.105);ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(side*(.42+(i%3)*.08),y-.12,side*(.68-(i%4)*.035),y+.02,side*(.77-(i%3)*.035),y+.15);ctx.bezierCurveTo(side*(.65-(i%4)*.035),y+.25,side*(.48+(i%3)*.04),y+.19,side*(.39+(i%2)*.05),y+.31);ctx.strokeStyle="rgba(8,43,91,.47)";ctx.lineWidth=.012;ctx.stroke();ctx.beginPath();ctx.moveTo(x*.78,y-.035);ctx.bezierCurveTo(side*(.32+(i%3)*.07),y-.17,side*(.48+(i%4)*.04),y-.23,side*(.56+(i%3)*.04),y-.30);ctx.strokeStyle="rgba(205,239,255,.33)";ctx.lineWidth=.009;ctx.stroke();}
-    ctx.restore();outline();ctx.strokeStyle="rgba(173,226,255,.78)";ctx.lineWidth=.009;ctx.stroke();ctx.restore();
+    const path=(side)=>{
+      const p=new Path2D();
+      p.moveTo(side*.035,-.79);
+      p.bezierCurveTo(side*.22,-.91,side*.48,-.91,side*.65,-.72);
+      p.bezierCurveTo(side*.83,-.68,side*.96,-.48,side*.89,-.27);
+      p.bezierCurveTo(side*1.01,-.06,side*.91,.10,side*.83,.22);
+      p.bezierCurveTo(side*.84,.46,side*.63,.67,side*.43,.68);
+      p.bezierCurveTo(side*.29,.83,side*.10,.82,side*.025,.70);
+      p.closePath();return p;
+    };
+    const drawHemisphere=(side)=>{
+      const shape=path(side);
+      ctx.save();ctx.clip(shape);
+      const base=ctx.createRadialGradient(side*-.20,-.25,.05,side*.12,.02,1.18);
+      base.addColorStop(0,"#b9e8fa");base.addColorStop(.26,"#75bce6");base.addColorStop(.68,"#3976b2");base.addColorStop(1,"#102c59");
+      ctx.fillStyle=base;ctx.fillRect(-1.1,-1,1.1*side,2);
+      const light=ctx.createLinearGradient(-.9,-.6,.9,.65);
+      light.addColorStop(0,"rgba(218,246,255,.32)");light.addColorStop(.48,"rgba(80,155,210,.02)");light.addColorStop(1,"rgba(3,20,53,.40)");
+      ctx.fillStyle=light;ctx.fillRect(-1,-1,2,2);
+      // Organic, branching sulci. Irregular spacing and curvature avoids a
+      // regular wireframe/grid appearance.
+      let seed=side<0?92821:37129;
+      const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+      for(let i=0;i<58;i++){
+        const x=side*(.08+rand()*.76),y=-.72+rand()*1.30;
+        const len=.10+rand()*.25,drift=(rand()-.5)*.22;
+        const x2=x+side*drift,y2=y+len*(rand()>.5?1:-1);
+        ctx.beginPath();ctx.moveTo(x,y);
+        ctx.bezierCurveTo(x+side*(rand()-.5)*.17,y+len*.24,x2+side*(rand()-.5)*.14,y2-len*.20,x2,y2);
+        ctx.strokeStyle="rgba(5,28,67,"+(.25+rand()*.30)+")";ctx.lineWidth=.006+rand()*.008;ctx.lineCap="round";ctx.stroke();
+        ctx.beginPath();ctx.moveTo(x-.009*side,y-.006);
+        ctx.bezierCurveTo(x+side*.04,y+len*.22,x2+side*.025,y2-len*.18,x2-.006*side,y2-.008);
+        ctx.strokeStyle="rgba(202,239,255,"+(.15+rand()*.23)+")";ctx.lineWidth=.004+rand()*.006;ctx.stroke();
+        if(rand()>.35){
+          ctx.beginPath();ctx.moveTo(x+side*.015,y+len*.22);
+          ctx.bezierCurveTo(x+side*(.12+rand()*.08),y+len*.34,x2+side*.08,y2-len*.04,x2+side*.11,y2+len*.06);
+          ctx.strokeStyle="rgba(7,34,77,.34)";ctx.lineWidth=.006;ctx.stroke();
+        }
+      }
+      // A few broad gyri catch the light as raised cortical ridges.
+      for(let i=0;i<16;i++){
+        const x=side*(.13+rand()*.58),y=-.66+rand()*1.18;
+        ctx.beginPath();ctx.moveTo(x,y);
+        ctx.bezierCurveTo(x+side*.12,y-.10,x+side*.20,y+.08,x+side*.10,y+.19);
+        ctx.strokeStyle="rgba(213,245,255,.17)";ctx.lineWidth=.018;ctx.lineCap="round";ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle="rgba(174,224,255,.78)";ctx.lineWidth=.009;ctx.stroke(shape);
+      // Soft contact shadow beneath the outer cortical edge.
+      ctx.save();ctx.translate(0,.012);ctx.strokeStyle="rgba(0,10,34,.45)";ctx.lineWidth=.025;ctx.stroke(shape);ctx.restore();
+    };
+    // Gentle halo and bilateral hemispheres with a deep longitudinal fissure.
+    ctx.shadowColor="rgba(66,164,255,.38)";ctx.shadowBlur=28;
+    drawHemisphere(-1);drawHemisphere(1);ctx.shadowBlur=0;
+    ctx.beginPath();ctx.moveTo(0,-.78);ctx.bezierCurveTo(-.025,-.46,.018,-.19,-.012,.04);ctx.bezierCurveTo(.018,.31,-.018,.55,0,.73);
+    ctx.strokeStyle="rgba(3,19,48,.86)";ctx.lineWidth=.022;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-.018,-.72);ctx.bezierCurveTo(-.045,-.36,.045,-.12,.018,.18);ctx.bezierCurveTo(-.015,.43,.035,.59,.018,.70);
+    ctx.strokeStyle="rgba(206,240,255,.44)";ctx.lineWidth=.006;ctx.stroke();
+    ctx.restore();
   }
+
   draw(){
     if(!this.ctx||!this.canvas)return;const w=this.canvas.clientWidth,h=this.canvas.clientHeight,ctx=this.ctx;ctx.clearRect(0,0,w,h);
     const q=(this.search?.value||"").toLowerCase(),visible=n=>!q||n.name.toLowerCase().includes(q)||n.path.toLowerCase().includes(q);

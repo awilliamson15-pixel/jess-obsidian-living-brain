@@ -4,14 +4,14 @@ An Obsidian plugin prototype that visualises the active vault as an animated, br
 
 ## Features
 - Reads Markdown notes and resolved internal Obsidian wikilinks from the active vault.
-- Displays notes as depth-projected nodes over an anatomical-inspired twin-hemisphere brain silhouette.
+- Renders a shaded, rotating brain-shaped surface with a custom WebGL mesh and procedural cortical folds; overlays real vault notes and wikilink pathways in depth-projected space.
 - Uses real internal links as connecting pathways.
 - Animates slow rotation and supports touch/drag rotation, scroll zoom, search, note inspection and opening notes.
 - Pauses animation when the document is hidden.
 - Does not edit, move, delete, or upload vault notes.
 
 ## Current engineering status
-Version 0.3.0 is an experimental mobile-oriented canvas prototype. It creates a 3D-style perspective effect using canvas projection; it is not yet a true WebGL/Three.js 3D mesh and has not yet been tested inside the user's iPhone Obsidian installation. Performance and touch behaviour must be validated against a duplicate vault before production use.
+Version 0.4.0 adds a genuine hardware-rendered WebGL surface mesh with procedural folds, lighting and continuous rotation. Note nodes and wikilink pathways remain a transparent canvas overlay. It is not a medical/anatomical brain model, does not use Three.js, and has not yet been tested inside the user's iPhone Obsidian installation. Devices without WebGL fall back to the 2D note overlay; visual quality and performance must be checked in a duplicate vault. Performance and touch behaviour must be validated against a duplicate vault before production use.
 
 ## Manual test installation
 1. Back up the vault or make a duplicate test vault.

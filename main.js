@@ -22,8 +22,7 @@ class LivingBrainView extends ItemView {
     refresh.addEventListener("click",()=>void this.refresh());
     this.status=root.createDiv({cls:"jlb-status",text:"Connecting to the vault…"});
     this.wrap=root.createDiv({cls:"jlb-canvas-wrap"});
-    this.glCanvas=this.wrap.createEl("canvas",{cls:"jlb-gl-canvas"});
-    this.initGL();
+    
     this.canvas=this.wrap.createEl("canvas",{cls:"jlb-canvas"});
     this.ctx=this.canvas.getContext("2d");
     this.detail=root.createDiv({cls:"jlb-detail jlb-detail-hidden"});
@@ -43,14 +42,17 @@ class LivingBrainView extends ItemView {
     const files=this.app.vault.getMarkdownFiles();
     const nodes=files.map(file=>{
       const seed=this.hash(file.path);
-      // Deterministic Fibonacci-sphere distribution, shaped into two hemispheres.
-      const count=Math.max(1,files.length), y=1-2*((seed%count)+.5)/count;
-      const radius=Math.sqrt(Math.max(0,1-y*y));
-      const angle=(seed%100000)*2.399963229728653;
-      let x=Math.cos(angle)*radius, z=Math.sin(angle)*radius;
-      // Slightly flatten the underside and narrow the central fissure.
-      x*=.91; z*=.78;
-      return {path:file.path,name:file.basename,folder:file.parent?.path||"Root",x,y:y*.82,z,degree:0};
+      // Stable pseudo-random 2D cortical placement, constrained to a brain outline.
+      let state=seed||1;
+      const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+      let x=0,y=0;
+      for(let attempt=0;attempt<80;attempt++){
+        const tx=(rand()*2-1)*.91,ty=(rand()*2-1)*.77;
+        const width=.91*Math.sqrt(Math.max(.02,1-(ty/.91)*(ty/.91)));
+        const temporal=(Math.abs(ty)>.35?.035:0);
+        if(Math.abs(tx)<width-temporal&&!(Math.abs(tx)<.045&&ty<-.55)){x=tx;y=ty;break;}
+      }
+      return {path:file.path,name:file.basename,folder:file.parent?.path||"Root",x,y,z:0,degree:0};
     });
     const byPath=new Map(nodes.map(n=>[n.path,n])),edges=[];
     for(const file of files){
@@ -71,7 +73,6 @@ class LivingBrainView extends ItemView {
     if(!this.canvas||!this.wrap)return;
     const r=this.wrap.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);
     this.canvas.width=Math.max(1,Math.floor(r.width*d));this.canvas.height=Math.max(1,Math.floor(r.height*d));
-    if(this.glCanvas){this.glCanvas.width=this.canvas.width;this.glCanvas.height=this.canvas.height;this.glCanvas.style.width=r.width+"px";this.glCanvas.style.height=r.height+"px";this.drawGL();}
     this.canvas.style.width=r.width+"px";this.canvas.style.height=r.height+"px";
     this.ctx.setTransform(d,0,0,d,0,0);this.draw();
   }
@@ -122,17 +123,16 @@ class LivingBrainView extends ItemView {
     }catch(err){this.gl=null;console.error("Jess Living Brain WebGL setup failed",err);}
   }
   drawGL(){
-    if(!this.gl||!this.glCanvas)return;
+    return;
     const gl=this.gl,w=this.glCanvas.width,h=this.glCanvas.height;gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.glProgram);gl.uniform1f(this.glRotation,this.rotation);gl.uniform1f(this.glAspect,h?Math.min(1.35,w/h):1);
     gl.drawElements(gl.TRIANGLES,this.glIndexCount,gl.UNSIGNED_SHORT,0);
   }
 
   project(n,cx,cy,rx,ry){
-    const cos=Math.cos(this.rotation),sin=Math.sin(this.rotation);
-    const x=n.x*cos-n.z*sin,z=n.x*sin+n.z*cos;
-    const perspective=1.02+z*.20;
-    return{x:cx+x*rx*perspective,y:cy+n.y*ry*perspective,z,perspective};
+    const cos=Math.cos(this.rotation*.18),sin=Math.sin(this.rotation*.18);
+    const x=n.x*cos-n.y*sin,y=n.x*sin+n.y*cos;
+    return{x:cx+x*rx,y:cy+y*ry,z:0,perspective:1};
   }
 
   drawBrain(ctx,cx,cy,rx,ry){
@@ -157,7 +157,7 @@ class LivingBrainView extends ItemView {
 
   animate(now){
     if(this.paused||!this.canvas?.isConnected)return;
-    if(now-this.last>50&&!this.drag){this.last=now;this.rotation+=.0024;this.drawGL();this.draw();}
+    if(now-this.last>50&&!this.drag){this.last=now;this.rotation+=.0024;this.draw();}
     this.raf=requestAnimationFrame(t=>this.animate(t));
   }
   point(e){const r=this.canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
@@ -165,7 +165,7 @@ class LivingBrainView extends ItemView {
   pointerMove(e){
     if(!this.drag)return;const dx=e.clientX-this.drag.lx,dy=e.clientY-this.drag.ly;
     if(Math.abs(e.clientX-this.drag.x)+Math.abs(e.clientY-this.drag.y)>5)this.drag.moved=true;
-    if(this.drag.moved){this.rotation+=dx*.008;this.pan.y+=dy*.22;this.drawGL();this.draw();}
+    if(this.drag.moved){this.rotation+=dx*.008;this.pan.y+=dy*.22;this.draw();}
     this.drag.lx=e.clientX;this.drag.ly=e.clientY;
   }
   pointerUp(e){
@@ -174,7 +174,7 @@ class LivingBrainView extends ItemView {
     const cx=w/2+this.pan.x,cy=h/2+this.pan.y,rx=Math.max(65,Math.min(w*.38,h*.49,300))*this.scale,ry=rx*.77;
     let best=null,dist=Infinity;
     for(const n of this.nodes){const v=this.project(n,cx,cy,rx*.91,ry*.91),d=Math.hypot(v.x-p.x,v.y-p.y);if(d<dist){dist=d;best=n;}}
-    if(best&&dist<25){this.selected=best;this.showDetail(best);this.drawGL();this.draw();}
+    if(best&&dist<25){this.selected=best;this.showDetail(best);this.draw();}
   }
   showDetail(n){
     this.detail.empty();this.detail.createDiv({cls:"jlb-detail-title",text:n.name});

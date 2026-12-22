@@ -190,16 +190,12 @@ class LivingBrainView extends ItemView {
     const q=(this.search?.value||"").toLowerCase(),visible=n=>!q||n.name.toLowerCase().includes(q)||n.path.toLowerCase().includes(q);
     const cx=w/2+this.pan.x,cy=h/2+this.pan.y,rx=Math.max(65,Math.min(w*.39,h*.40,330))*this.scale,ry=rx*.78;
     const insideCortex=(x,y)=>{
-      const ay=Math.abs(y);
-      let halfWidth;
-      if(y<-.72)halfWidth=.12+(y+.90)*.52;
-      else if(y<-.38)halfWidth=.28+(y+.72)*1.48;
-      else if(y<.12)halfWidth=.79+(y+.38)*.28;
-      else if(y<.52)halfWidth=.93-(y-.12)*.20;
-      else halfWidth=.85-(y-.52)*1.75;
-      halfWidth=Math.max(.08,halfWidth);
-      const temporal=(ay>.34&&ay<.66)? .035:0;
-      return Math.abs(x)<halfWidth-temporal && !(Math.abs(x)<.035&&y<-.58);
+      const top=.72-.16*Math.pow((x-.02)/.95,2);
+      const bottom=.30-.11*Math.pow((x+.10)/.90,2);
+      const cerebrum=x>-.94&&x<.91&&y<top&&y>bottom;
+      const cerebellum=x>.34&&x<1.0&&y>.14&&y<.72&&Math.pow((x-.67)/.34,2)+Math.pow((y-.43)/.30,2)<1.25;
+      const stem=x>.20&&x<.55&&y>.28&&y<.91;
+      return cerebrum||cerebellum||stem;
     };
     const projected=new Map(this.nodes.map(n=>[n,this.project(n,cx,cy,rx*.91,ry*.91)]));
     const aura=ctx.createRadialGradient(cx,cy,rx*.12,cx,cy,rx*1.55);aura.addColorStop(0,"rgba(55,145,220,.17)");aura.addColorStop(.62,"rgba(75,64,170,.08)");aura.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);

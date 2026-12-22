@@ -204,11 +204,23 @@ class LivingBrainView extends ItemView {
     if(!this.ctx||!this.canvas)return;const w=this.canvas.clientWidth,h=this.canvas.clientHeight,ctx=this.ctx;ctx.clearRect(0,0,w,h);
     const q=(this.search?.value||"").toLowerCase(),visible=n=>!q||n.name.toLowerCase().includes(q)||n.path.toLowerCase().includes(q);
     const cx=w/2+this.pan.x,cy=h/2+this.pan.y,rx=Math.max(65,Math.min(w*.39,h*.40,330))*this.scale,ry=rx*.78;
+    const insideCortex=(x,y)=>{
+      const ay=Math.abs(y);
+      let halfWidth;
+      if(y<-.72)halfWidth=.12+(y+.90)*.52;
+      else if(y<-.38)halfWidth=.28+(y+.72)*1.48;
+      else if(y<.12)halfWidth=.79+(y+.38)*.28;
+      else if(y<.52)halfWidth=.93-(y-.12)*.20;
+      else halfWidth=.85-(y-.52)*1.75;
+      halfWidth=Math.max(.08,halfWidth);
+      const temporal=(ay>.34&&ay<.66)? .035:0;
+      return Math.abs(x)<halfWidth-temporal && !(Math.abs(x)<.035&&y<-.58);
+    };
     const projected=new Map(this.nodes.map(n=>[n,this.project(n,cx,cy,rx*.91,ry*.91)]));
     const aura=ctx.createRadialGradient(cx,cy,rx*.12,cx,cy,rx*1.55);aura.addColorStop(0,"rgba(55,145,220,.17)");aura.addColorStop(.62,"rgba(75,64,170,.08)");aura.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
     ctx.save();ctx.translate(cx,cy);ctx.rotate(this.rotation*.13);ctx.translate(-cx,-cy);this.drawBrain(ctx,cx,cy,rx,ry);ctx.restore();
     const limit=Math.min(this.edges.length,5500);for(let i=0;i<limit;i++){const [a,b]=this.edges[i];if(q&&(!visible(a)||!visible(b)))continue;const p=projected.get(a),t=projected.get(b);if(p.z<-.62&&t.z<-.62)continue;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo((p.x+t.x)/2,(p.y+t.y)/2-4,t.x,t.y);ctx.strokeStyle=q?"rgba(160,235,255,.52)":"rgba(128,213,255,"+(.035+Math.max(p.z,t.z)*.035)+")";ctx.lineWidth=.55;ctx.stroke();}
-    const visibleNodes=this.nodes.filter(visible).sort((a,b)=>projected.get(a).z-projected.get(b).z);for(const n of visibleNodes){const p=projected.get(n),nx=(p.x-cx)/rx,ny=(p.y-cy)/ry;if(nx*nx+ny*ny*1.18>1.02)continue;const r=Math.max(1,Math.min(3.4,1.15+Math.sqrt(n.degree)*.24))*p.perspective,hue=this.hash(n.folder)%48+184;ctx.beginPath();ctx.arc(p.x,p.y,r*2.8,0,Math.PI*2);ctx.fillStyle="hsla("+hue+",90%,72%,"+(n===this.selected ? .27 : .07)+")";ctx.fill();ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle="hsla("+hue+",88%,"+(p.z>0?77:52)+"%,"+(.42+(p.z+1)*.22)+")";ctx.fill();if(n===this.selected){ctx.beginPath();ctx.arc(p.x,p.y,r+6,0,Math.PI*2);ctx.strokeStyle="#fff";ctx.lineWidth=1.4;ctx.stroke();}}
+    const visibleNodes=this.nodes.filter(visible).sort((a,b)=>projected.get(a).z-projected.get(b).z);for(const n of visibleNodes){const p=projected.get(n),nx=(p.x-cx)/rx,ny=(p.y-cy)/ry;if(!insideCortex(nx,ny))continue;const r=Math.max(1,Math.min(3.4,1.15+Math.sqrt(n.degree)*.24))*p.perspective,hue=this.hash(n.folder)%48+184;ctx.beginPath();ctx.arc(p.x,p.y,r*2.8,0,Math.PI*2);ctx.fillStyle="hsla("+hue+",90%,72%,"+(n===this.selected ? .27 : .07)+")";ctx.fill();ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle="hsla("+hue+",88%,"+(p.z>0?77:52)+"%,"+(.42+(p.z+1)*.22)+")";ctx.fill();if(n===this.selected){ctx.beginPath();ctx.arc(p.x,p.y,r+6,0,Math.PI*2);ctx.strokeStyle="#fff";ctx.lineWidth=1.4;ctx.stroke();}}
   }
 
   animate(now){

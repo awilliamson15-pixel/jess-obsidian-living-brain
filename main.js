@@ -150,6 +150,16 @@ class LivingBrainView extends ItemView {
     ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
 
     // The WebGL canvas beneath this transparent layer renders the rotating brain mesh.
+    // Keep a simple fallback silhouette for embedded browsers without WebGL.
+    if(!this.gl){
+      ctx.save();ctx.translate(cx,cy);
+      ctx.beginPath();ctx.ellipse(0,0,rx*.91,ry*.91,0,0,Math.PI*2);
+      const fallbackFill=ctx.createRadialGradient(-rx*.25,-ry*.35,4,0,0,rx);
+      fallbackFill.addColorStop(0,"rgba(129,211,244,.30)");fallbackFill.addColorStop(1,"rgba(30,37,96,.16)");
+      ctx.fillStyle=fallbackFill;ctx.strokeStyle="rgba(132,207,244,.5)";ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,-ry*.8);ctx.lineTo(0,ry*.8);ctx.strokeStyle="rgba(5,13,38,.6)";ctx.lineWidth=3;ctx.stroke();
+      ctx.restore();
+    }
 
     // Real Obsidian wikilinks, depth-sorted and culled for mobile.
     const limit=Math.min(this.edges.length,5500);

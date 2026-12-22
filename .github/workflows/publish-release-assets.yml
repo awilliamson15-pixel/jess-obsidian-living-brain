@@ -8,6 +8,8 @@ on:
         required: true
         default: "v0.4.4"
   push:
+    branches:
+      - main
     tags:
       - "v*"
 
@@ -37,5 +39,6 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           TAG="${INPUT_TAG:-$REF_NAME}"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Jess Living Brain $TAG" --notes "Detailed bilateral cortical folds and shading."
+          if [ -z "$TAG" ]; then TAG="v$(node -p "require('./manifest.json').version")"; fi
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Jess Living Brain $TAG" --notes "Anatomical cortical brain with vault-integrated neural network."
           gh release upload "$TAG" manifest.json main.js styles.css --clobber

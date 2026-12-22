@@ -35,7 +35,7 @@ class LivingBrainView extends ItemView {
     ctx.save();ctx.translate(w/2+this.offset.x,h/2+this.offset.y);ctx.scale(this.scale,this.scale);
     const halo=ctx.createRadialGradient(0,0,20,0,0,370);halo.addColorStop(0,"rgba(91,75,190,.16)");halo.addColorStop(.65,"rgba(24,113,150,.08)");halo.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=halo;ctx.beginPath();ctx.ellipse(0,0,360,250,0,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle="rgba(110,174,225,.13)";ctx.lineWidth=1;for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(0,0,110+i*48,75+i*32,0,0,Math.PI*2);ctx.stroke();}
-    for(const pair of this.edges){const a=pair[0],b=pair[1];if(q&&(!visible(a)||!visible(b)))continue;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle="rgba(101,177,215,"+(q?.42:.12)+")";ctx.lineWidth=.65;ctx.stroke();}
+    for(const pair of this.edges){const a=pair[0],b=pair[1];if(q&&(!visible(a)||!visible(b)))continue;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle="rgba(101,177,215,"+(q ? .42 : .12)+")";ctx.lineWidth=.65;ctx.stroke();}
     for(const n of this.nodes){if(!visible(n))continue;const hue=this.hash(n.folder)%90+175;const r=Math.min(5.8,2.2+Math.sqrt(n.degree)*.55);ctx.beginPath();ctx.arc(n.x,n.y,r+5,0,Math.PI*2);ctx.fillStyle="hsla("+hue+",85%,62%,.10)";ctx.fill();ctx.beginPath();ctx.arc(n.x,n.y,r,0,Math.PI*2);ctx.fillStyle="hsla("+hue+",78%,"+(n.degree?66:48)+"%,.94)";ctx.fill();if(n===this.selected){ctx.beginPath();ctx.arc(n.x,n.y,r+9,0,Math.PI*2);ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.stroke();}}
     ctx.restore();
   }

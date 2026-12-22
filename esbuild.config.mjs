@@ -1,4 +1,5 @@
-const esbuild = require("esbuild");
+import esbuild from "esbuild";
+import process from "node:process";
 const production = process.argv[2] === "production";
 esbuild.build({
   entryPoints: ["src/main.ts"],

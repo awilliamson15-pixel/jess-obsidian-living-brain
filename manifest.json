@@ -1,0 +1,9 @@
+{
+  "id": "jess-living-brain",
+  "name": "Jess Living Brain",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "An interactive, vault-native knowledge universe for Jess's Obsidian brain.",
+  "author": "Aidan",
+  "isDesktopOnly": false
+}

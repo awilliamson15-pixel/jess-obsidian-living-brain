@@ -41,16 +41,14 @@ class LivingBrainView extends ItemView {
   async refresh(){
     const files=this.app.vault.getMarkdownFiles();
     const nodes=files.map(file=>{
-      const seed=this.hash(file.path);
-      // Stable pseudo-random 2D cortical placement, constrained to a brain outline.
-      let state=seed||1;
+      let state=this.hash(file.path)||1;
       const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
       let x=0,y=0;
-      for(let attempt=0;attempt<80;attempt++){
-        const tx=(rand()*2-1)*.91,ty=(rand()*2-1)*.77;
-        const width=.91*Math.sqrt(Math.max(.02,1-(ty/.91)*(ty/.91)));
-        const temporal=(Math.abs(ty)>.35?.035:0);
-        if(Math.abs(tx)<width-temporal&&!(Math.abs(tx)<.045&&ty<-.55)){x=tx;y=ty;break;}
+      for(let attempt=0;attempt<120;attempt++){
+        const tx=-.88+rand()*1.72,ty=-.62+rand()*.94;
+        const upper=.72-.16*Math.pow((tx-.02)/.95,2);
+        const lower=.30-.11*Math.pow((tx+.10)/.90,2);
+        if(ty<upper&&ty>lower&&!(tx>.35&&ty>.18)){x=tx;y=ty;break;}
       }
       return {path:file.path,name:file.basename,folder:file.parent?.path||"Root",x,y,z:0,degree:0};
     });
@@ -136,67 +134,54 @@ class LivingBrainView extends ItemView {
   }
 
   drawBrain(ctx,cx,cy,rx,ry){
-    // Bilateral cortical surface, viewed from above. Each hemisphere has its
-    // own irregular contour, shaded gyri and branching sulci (not a sphere).
+    // Lateral anatomical profile: cerebrum, cerebellum and brainstem.
     ctx.save();ctx.translate(cx,cy);ctx.scale(rx,ry);
-    const path=(side)=>{
-      const p=new Path2D();
-      p.moveTo(side*.035,-.79);
-      p.bezierCurveTo(side*.22,-.91,side*.48,-.91,side*.65,-.72);
-      p.bezierCurveTo(side*.83,-.68,side*.96,-.48,side*.89,-.27);
-      p.bezierCurveTo(side*1.01,-.06,side*.91,.10,side*.83,.22);
-      p.bezierCurveTo(side*.84,.46,side*.63,.67,side*.43,.68);
-      p.bezierCurveTo(side*.29,.83,side*.10,.82,side*.025,.70);
-      p.closePath();return p;
-    };
-    const drawHemisphere=(side)=>{
-      const shape=path(side);
-      ctx.save();ctx.clip(shape);
-      const base=ctx.createRadialGradient(side*-.20,-.25,.05,side*.12,.02,1.18);
-      base.addColorStop(0,"#b9e8fa");base.addColorStop(.26,"#75bce6");base.addColorStop(.68,"#3976b2");base.addColorStop(1,"#102c59");
-      ctx.fillStyle=base;ctx.fillRect(-1.1,-1,1.1*side,2);
-      const light=ctx.createLinearGradient(-.9,-.6,.9,.65);
-      light.addColorStop(0,"rgba(218,246,255,.32)");light.addColorStop(.48,"rgba(80,155,210,.02)");light.addColorStop(1,"rgba(3,20,53,.40)");
-      ctx.fillStyle=light;ctx.fillRect(-1,-1,2,2);
-      // Organic, branching sulci. Irregular spacing and curvature avoids a
-      // regular wireframe/grid appearance.
-      let seed=side<0?92821:37129;
-      const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-      for(let i=0;i<58;i++){
-        const x=side*(.08+rand()*.76),y=-.72+rand()*1.30;
-        const len=.10+rand()*.25,drift=(rand()-.5)*.22;
-        const x2=x+side*drift,y2=y+len*(rand()>.5?1:-1);
-        ctx.beginPath();ctx.moveTo(x,y);
-        ctx.bezierCurveTo(x+side*(rand()-.5)*.17,y+len*.24,x2+side*(rand()-.5)*.14,y2-len*.20,x2,y2);
-        ctx.strokeStyle="rgba(5,28,67,"+(.25+rand()*.30)+")";ctx.lineWidth=.006+rand()*.008;ctx.lineCap="round";ctx.stroke();
-        ctx.beginPath();ctx.moveTo(x-.009*side,y-.006);
-        ctx.bezierCurveTo(x+side*.04,y+len*.22,x2+side*.025,y2-len*.18,x2-.006*side,y2-.008);
-        ctx.strokeStyle="rgba(202,239,255,"+(.15+rand()*.23)+")";ctx.lineWidth=.004+rand()*.006;ctx.stroke();
-        if(rand()>.35){
-          ctx.beginPath();ctx.moveTo(x+side*.015,y+len*.22);
-          ctx.bezierCurveTo(x+side*(.12+rand()*.08),y+len*.34,x2+side*.08,y2-len*.04,x2+side*.11,y2+len*.06);
-          ctx.strokeStyle="rgba(7,34,77,.34)";ctx.lineWidth=.006;ctx.stroke();
-        }
-      }
-      // A few broad gyri catch the light as raised cortical ridges.
-      for(let i=0;i<16;i++){
-        const x=side*(.13+rand()*.58),y=-.66+rand()*1.18;
-        ctx.beginPath();ctx.moveTo(x,y);
-        ctx.bezierCurveTo(x+side*.12,y-.10,x+side*.20,y+.08,x+side*.10,y+.19);
-        ctx.strokeStyle="rgba(213,245,255,.17)";ctx.lineWidth=.018;ctx.lineCap="round";ctx.stroke();
-      }
-      ctx.restore();
-      ctx.strokeStyle="rgba(174,224,255,.78)";ctx.lineWidth=.009;ctx.stroke(shape);
-      // Soft contact shadow beneath the outer cortical edge.
-      ctx.save();ctx.translate(0,.012);ctx.strokeStyle="rgba(0,10,34,.45)";ctx.lineWidth=.025;ctx.stroke(shape);ctx.restore();
-    };
-    // Gentle halo and bilateral hemispheres with a deep longitudinal fissure.
-    ctx.shadowColor="rgba(66,164,255,.38)";ctx.shadowBlur=28;
-    drawHemisphere(-1);drawHemisphere(1);ctx.shadowBlur=0;
-    ctx.beginPath();ctx.moveTo(0,-.78);ctx.bezierCurveTo(-.025,-.46,.018,-.19,-.012,.04);ctx.bezierCurveTo(.018,.31,-.018,.55,0,.73);
-    ctx.strokeStyle="rgba(3,19,48,.86)";ctx.lineWidth=.022;ctx.stroke();
-    ctx.beginPath();ctx.moveTo(-.018,-.72);ctx.bezierCurveTo(-.045,-.36,.045,-.12,.018,.18);ctx.bezierCurveTo(-.015,.43,.035,.59,.018,.70);
-    ctx.strokeStyle="rgba(206,240,255,.44)";ctx.lineWidth=.006;ctx.stroke();
+    const cerebrum=new Path2D();
+    cerebrum.moveTo(-.91,-.02);
+    cerebrum.bezierCurveTo(-1.02,-.24,-.91,-.48,-.68,-.54);
+    cerebrum.bezierCurveTo(-.52,-.75,-.18,-.79,.12,-.72);
+    cerebrum.bezierCurveTo(.42,-.73,.72,-.58,.82,-.35);
+    cerebrum.bezierCurveTo(.98,-.19,.98,.06,.82,.20);
+    cerebrum.bezierCurveTo(.68,.36,.38,.39,.10,.34);
+    cerebrum.bezierCurveTo(-.18,.43,-.54,.34,-.76,.23);
+    cerebrum.bezierCurveTo(-.88,.18,-.96,.08,-.91,-.02);cerebrum.closePath();
+    const cerebellum=new Path2D();
+    cerebellum.moveTo(.38,.27);cerebellum.bezierCurveTo(.48,.12,.76,.12,.88,.29);
+    cerebellum.bezierCurveTo(1.02,.42,.91,.65,.72,.68);
+    cerebellum.bezierCurveTo(.53,.72,.35,.57,.38,.27);cerebellum.closePath();
+    const stem=new Path2D();stem.moveTo(.25,.27);stem.bezierCurveTo(.28,.42,.35,.57,.32,.76);stem.bezierCurveTo(.30,.86,.40,.90,.47,.83);stem.bezierCurveTo(.51,.69,.46,.50,.53,.34);stem.closePath();
+    const fill=ctx.createRadialGradient(-.25,-.40,.06,.04,-.03,1.22);
+    fill.addColorStop(0,"#b8efff");fill.addColorStop(.20,"#62c8e9");fill.addColorStop(.48,"#177a9e");fill.addColorStop(.78,"#124568");fill.addColorStop(1,"#071b38");
+    ctx.shadowColor="rgba(20,210,226,.55)";ctx.shadowBlur=.055;
+    ctx.fillStyle=fill;ctx.fill(cerebrum);ctx.fill(cerebellum);ctx.fill(stem);ctx.shadowBlur=0;
+    // Deep cortical fissures and raised gyri, following the lateral lobes.
+    ctx.save();ctx.clip(cerebrum);
+    let seed=93017;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<95;i++){
+      const x=-.82+rand()*1.62,y=-.49+rand()*.77;
+      const dx=(rand()-.5)*.27,dy=(rand()-.5)*.22;
+      ctx.beginPath();ctx.moveTo(x,y);
+      ctx.bezierCurveTo(x+dx*.35,y+dy-.12,x+dx,y+dy+.10,x+dx*.75,y+dy);
+      ctx.strokeStyle="rgba(1,28,52,"+(.26+rand()*.32)+")";ctx.lineWidth=.004+rand()*.007;ctx.lineCap="round";ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x-.008,y-.008);
+      ctx.bezierCurveTo(x+dx*.25,y+dy-.13,x+dx*.95,y+dy+.08,x+dx*.75-.01,y+dy-.01);
+      ctx.strokeStyle="rgba(184,250,255,"+(.12+rand()*.27)+")";ctx.lineWidth=.003+rand()*.005;ctx.stroke();
+    }
+    // Central sulcus and Sylvian fissure establish recognisable brain anatomy.
+    ctx.beginPath();ctx.moveTo(.02,-.61);ctx.bezierCurveTo(-.08,-.38,.06,-.18,-.02,.03);ctx.bezierCurveTo(-.08,.17,-.04,.26,-.12,.31);
+    ctx.strokeStyle="rgba(0,24,48,.76)";ctx.lineWidth=.018;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-.66,.10);ctx.bezierCurveTo(-.36,-.02,-.12,.02,.12,.10);ctx.bezierCurveTo(.32,.15,.48,.11,.62,.03);
+    ctx.strokeStyle="rgba(0,24,48,.70)";ctx.lineWidth=.015;ctx.stroke();
+    ctx.restore();
+    // Cerebellar folia: fine curved parallel folds.
+    ctx.save();ctx.clip(cerebellum);
+    for(let i=0;i<22;i++){const y=.25+i*.018;ctx.beginPath();ctx.moveTo(.39,y);ctx.bezierCurveTo(.55,y-.12,.79,y-.10,.93,y+.02);ctx.strokeStyle=i%2?"rgba(0,28,55,.55)":"rgba(153,245,255,.36)";ctx.lineWidth=.006;ctx.stroke();}
+    ctx.restore();
+    // Neural tract-like highlights down the brainstem.
+    ctx.save();ctx.clip(stem);for(let i=0;i<9;i++){ctx.beginPath();ctx.moveTo(.29+i*.018,.32);ctx.bezierCurveTo(.38+i*.012,.48,.34+i*.015,.68,.39+i*.012,.84);ctx.strokeStyle="rgba(104,235,255,.38)";ctx.lineWidth=.005;ctx.stroke();}ctx.restore();
+    for(const p of [cerebrum,cerebellum,stem]){ctx.strokeStyle="rgba(126,238,255,.75)";ctx.lineWidth=.007;ctx.stroke(p);}
+    // Soft turquoise rim light.
+    ctx.shadowColor="rgba(38,226,238,.5)";ctx.shadowBlur=.04;ctx.strokeStyle="rgba(65,214,231,.25)";ctx.lineWidth=.018;ctx.stroke(cerebrum);ctx.shadowBlur=0;
     ctx.restore();
   }
 

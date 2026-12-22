@@ -6,7 +6,7 @@ on:
       tag:
         description: "Existing release tag to attach plugin files to"
         required: true
-        default: "v0.4.4"
+        default: "v0.4.5"
   push:
     branches:
       - main
@@ -38,7 +38,12 @@ jobs:
           INPUT_TAG: ${{ github.event.inputs.tag }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          TAG="${INPUT_TAG:-$REF_NAME}"
-          if [ -z "$TAG" ]; then TAG="v$(node -p "require('./manifest.json').version")"; fi
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [[ "$REF_NAME" == v* ]]; then
+            TAG="$REF_NAME"
+          else
+            TAG="v$(node -p "require('./manifest.json').version")"
+          fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Jess Living Brain $TAG" --notes "Anatomical cortical brain with vault-integrated neural network."
           gh release upload "$TAG" manifest.json main.js styles.css --clobber

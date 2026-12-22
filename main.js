@@ -25,7 +25,7 @@ class LivingBrainView extends ItemView {
     for(const n of nodes)for(const target of n.links){const dest=byPath.get(target.path);if(dest&&dest!==n)edges.push([n,dest]);}
     for(const pair of edges){pair[0].degree++;pair[1].degree++;}
     const groups=[...new Set(nodes.map(n=>n.folder))].sort();const groupIndex=new Map(groups.map((g,i)=>[g,i]));
-    for(const n of nodes){const gi=groupIndex.get(n.folder);const angle=gi/Math.max(1,groups.length)*Math.PI*2-Math.PI/2;const seed=this.hash(n.path);const spin=(seed%10000)/10000*Math.PI*2;const ring=130+((seed>>>4)%155);const spread=((seed>>>8)%120)-60;n.x=Math.cos(angle)*(ring+spread)+Math.cos(spin)*36;n.y=Math.sin(angle)*(ring+spread)*.72+Math.sin(spin)*28;}
+    for(const n of nodes){const gi=groupIndex.get(n.folder);const angle=gi/Math.max(1,groups.length)*Math.PI*2-Math.PI/2;const seed=this.hash(n.path);const spin=(seed%10000)/10000*Math.PI*2;const ring=130+((seed>>>4)%155);const spread=((seed>>>8)%120)-60;n.x=(Math.cos(angle)*(ring+spread)+Math.cos(spin)*36)/340;n.y=(Math.sin(angle)*(ring+spread)*.72+Math.sin(spin)*28)/280;}
     this.nodes=nodes;this.edges=edges;this.status.setText(nodes.length.toLocaleString()+" notes · "+edges.length.toLocaleString()+" internal links · "+groups.length+" clusters");this.resize();
   }
   resize(){if(!this.canvasWrap||!this.canvas)return;const r=this.canvasWrap.getBoundingClientRect();const d=Math.min(window.devicePixelRatio||1,2);this.canvas.width=Math.max(1,r.width*d);this.canvas.height=Math.max(1,r.height*d);this.canvas.style.width=r.width+"px";this.canvas.style.height=r.height+"px";this.ctx.setTransform(d,0,0,d,0,0);this.draw();}

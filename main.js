@@ -131,7 +131,7 @@ class LivingBrainView extends ItemView {
       const p=projected.get(n),r=Math.max(1.25,Math.min(4.2,1.45+Math.sqrt(n.degree)*.3))*p.perspective;
       const hue=this.hash(n.folder)%66+177;
       ctx.beginPath();ctx.arc(p.x,p.y,r*3.4,0,Math.PI*2);
-      ctx.fillStyle="hsla("+hue+",90%,67%,"+(n===this.selected?.3:.075)+")";ctx.fill();
+      ctx.fillStyle="hsla("+hue+",90%,67%,"+(n===this.selected ? .3 : .075)+")";ctx.fill();
       ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
       ctx.fillStyle="hsla("+hue+",88%,"+(p.z>0?72:48)+"%,"+(.45+(p.z+1)*.25)+")";ctx.fill();
       if(n===this.selected){ctx.beginPath();ctx.arc(p.x,p.y,r+7,0,Math.PI*2);ctx.strokeStyle="#fff";ctx.lineWidth=1.4;ctx.stroke();}

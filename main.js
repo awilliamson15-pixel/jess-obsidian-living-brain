@@ -26,7 +26,7 @@ class LivingBrainView extends ItemView {
     this.initGL();
     this.canvas=this.wrap.createEl("canvas",{cls:"jlb-canvas"});
     this.ctx=this.canvas.getContext("2d");
-    this.detail=root.createDiv({cls:"jlb-detail",text:"Drag to rotate · Pinch or scroll to zoom · Tap a memory to open it"});
+    this.detail=root.createDiv({cls:"jlb-detail jlb-detail-hidden"});
     this.canvas.addEventListener("pointerdown",e=>this.pointerDown(e));
     this.canvas.addEventListener("pointermove",e=>this.pointerMove(e));
     this.canvas.addEventListener("pointerup",e=>this.pointerUp(e));
@@ -135,56 +135,24 @@ class LivingBrainView extends ItemView {
     return{x:cx+x*rx*perspective,y:cy+n.y*ry*perspective,z,perspective};
   }
 
+  drawBrain(ctx,cx,cy,rx,ry){
+    ctx.save();ctx.translate(cx,cy);ctx.scale(rx,ry);
+    const outline=()=>{ctx.beginPath();ctx.moveTo(0,-.78);ctx.bezierCurveTo(-.20,-.99,-.58,-.93,-.69,-.68);ctx.bezierCurveTo(-.88,-.62,-.99,-.37,-.91,-.16);ctx.bezierCurveTo(-1.02,.05,-.91,.29,-.77,.39);ctx.bezierCurveTo(-.76,.65,-.48,.83,-.27,.78);ctx.bezierCurveTo(-.12,.88,-.04,.83,0,.76);ctx.bezierCurveTo(.04,.83,.12,.88,.27,.78);ctx.bezierCurveTo(.48,.83,.76,.65,.77,.39);ctx.bezierCurveTo(.91,.29,1.02,.05,.91,-.16);ctx.bezierCurveTo(.99,-.37,.88,-.62,.69,-.68);ctx.bezierCurveTo(.58,-.93,.20,-.99,0,-.78);ctx.closePath();};
+    outline();const fill=ctx.createRadialGradient(-.28,-.34,.08,.02,.04,1.18);fill.addColorStop(0,"#c4edff");fill.addColorStop(.28,"#75c3ef");fill.addColorStop(.66,"#397bb7");fill.addColorStop(1,"#173b70");ctx.shadowColor="rgba(64,166,255,.34)";ctx.shadowBlur=25;ctx.fillStyle=fill;ctx.fill();ctx.shadowBlur=0;
+    ctx.save();outline();ctx.clip();const shade=ctx.createLinearGradient(-1,0,1,0);shade.addColorStop(0,"rgba(5,24,61,.42)");shade.addColorStop(.45,"rgba(190,235,255,.12)");shade.addColorStop(.55,"rgba(190,235,255,.12)");shade.addColorStop(1,"rgba(5,24,61,.42)");ctx.fillStyle=shade;ctx.fillRect(-1.1,-1.1,2.2,2.2);
+    ctx.beginPath();ctx.moveTo(0,-.82);ctx.bezierCurveTo(-.035,-.42,.035,-.12,0,.18);ctx.bezierCurveTo(-.025,.42,.025,.64,0,.79);ctx.strokeStyle="rgba(7,31,72,.72)";ctx.lineWidth=.018;ctx.stroke();
+    for(const side of [-1,1])for(let i=0;i<17;i++){const y=-.69+i*.084,x=side*(.16+(i%4)*.105);ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(side*(.42+(i%3)*.08),y-.12,side*(.68-(i%4)*.035),y+.02,side*(.77-(i%3)*.035),y+.15);ctx.bezierCurveTo(side*(.65-(i%4)*.035),y+.25,side*(.48+(i%3)*.04),y+.19,side*(.39+(i%2)*.05),y+.31);ctx.strokeStyle="rgba(8,43,91,.47)";ctx.lineWidth=.012;ctx.stroke();ctx.beginPath();ctx.moveTo(x*.78,y-.035);ctx.bezierCurveTo(side*(.32+(i%3)*.07),y-.17,side*(.48+(i%4)*.04),y-.23,side*(.56+(i%3)*.04),y-.30);ctx.strokeStyle="rgba(205,239,255,.33)";ctx.lineWidth=.009;ctx.stroke();}
+    ctx.restore();outline();ctx.strokeStyle="rgba(173,226,255,.78)";ctx.lineWidth=.009;ctx.stroke();ctx.restore();
+  }
   draw(){
-    if(!this.ctx||!this.canvas)return;
-    const w=this.canvas.clientWidth,h=this.canvas.clientHeight,ctx=this.ctx;
-    ctx.clearRect(0,0,w,h);
-    const q=(this.search?.value||"").toLowerCase();
-    const visible=n=>!q||n.name.toLowerCase().includes(q)||n.path.toLowerCase().includes(q);
-    const cx=w/2+this.pan.x,cy=h/2+this.pan.y;
-    const rx=Math.max(65,Math.min(w*.38,h*.49,300))*this.scale,ry=rx*.77;
+    if(!this.ctx||!this.canvas)return;const w=this.canvas.clientWidth,h=this.canvas.clientHeight,ctx=this.ctx;ctx.clearRect(0,0,w,h);
+    const q=(this.search?.value||"").toLowerCase(),visible=n=>!q||n.name.toLowerCase().includes(q)||n.path.toLowerCase().includes(q);
+    const cx=w/2+this.pan.x,cy=h/2+this.pan.y,rx=Math.max(65,Math.min(w*.39,h*.40,330))*this.scale,ry=rx*.78;
     const projected=new Map(this.nodes.map(n=>[n,this.project(n,cx,cy,rx*.91,ry*.91)]));
-
-    const aura=ctx.createRadialGradient(cx,cy,rx*.12,cx,cy,rx*1.65);
-    aura.addColorStop(0,"rgba(45,132,195,.18)");aura.addColorStop(.58,"rgba(87,55,175,.10)");aura.addColorStop(1,"rgba(0,0,0,0)");
-    ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
-
-    // The WebGL canvas beneath this transparent layer renders the rotating brain mesh.
-    // Keep a simple fallback silhouette for embedded browsers without WebGL.
-    if(!this.gl){
-      ctx.save();ctx.translate(cx,cy);
-      ctx.beginPath();ctx.ellipse(0,0,rx*.91,ry*.91,0,0,Math.PI*2);
-      const fallbackFill=ctx.createRadialGradient(-rx*.25,-ry*.35,4,0,0,rx);
-      fallbackFill.addColorStop(0,"rgba(129,211,244,.30)");fallbackFill.addColorStop(1,"rgba(30,37,96,.16)");
-      ctx.fillStyle=fallbackFill;ctx.strokeStyle="rgba(132,207,244,.5)";ctx.fill();ctx.stroke();
-      ctx.beginPath();ctx.moveTo(0,-ry*.8);ctx.lineTo(0,ry*.8);ctx.strokeStyle="rgba(5,13,38,.6)";ctx.lineWidth=3;ctx.stroke();
-      ctx.restore();
-    }
-
-    // Real Obsidian wikilinks, depth-sorted and culled for mobile.
-    const limit=Math.min(this.edges.length,5500);
-    for(let i=0;i<limit;i++){
-      const [a,b]=this.edges[i];if(q&&(!visible(a)||!visible(b)))continue;
-      const p=projected.get(a),t=projected.get(b);if(p.z<-.62&&t.z<-.62)continue;
-      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo((p.x+t.x)/2,(p.y+t.y)/2-5,t.x,t.y);
-      ctx.strokeStyle=q?"rgba(130,225,255,.48)":"rgba(100,195,238,"+(.045+Math.max(p.z,t.z)*.035)+")";
-      ctx.lineWidth=.65;ctx.stroke();
-    }
-    const visibleNodes=this.nodes.filter(visible).sort((a,b)=>projected.get(a).z-projected.get(b).z);
-    for(const n of visibleNodes){
-      const p=projected.get(n),r=Math.max(1.25,Math.min(4.2,1.45+Math.sqrt(n.degree)*.3))*p.perspective;
-      const hue=this.hash(n.folder)%66+177;
-      ctx.beginPath();ctx.arc(p.x,p.y,r*3.4,0,Math.PI*2);
-      ctx.fillStyle="hsla("+hue+",90%,67%,"+(n===this.selected ? .3 : .075)+")";ctx.fill();
-      ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
-      ctx.fillStyle="hsla("+hue+",88%,"+(p.z>0?72:48)+"%,"+(.45+(p.z+1)*.25)+")";ctx.fill();
-      if(n===this.selected){ctx.beginPath();ctx.arc(p.x,p.y,r+7,0,Math.PI*2);ctx.strokeStyle="#fff";ctx.lineWidth=1.4;ctx.stroke();}
-    }
-    for(let i=0;i<24;i++){
-      const a=this.rotation*1.4+i*2.399;
-      ctx.beginPath();ctx.arc(cx+Math.cos(a)*rx*.98,cy+Math.sin(a*1.31)*ry*.98,1+(i%3)*.35,0,Math.PI*2);
-      ctx.fillStyle="rgba(126,222,255,.55)";ctx.fill();
-    }
+    const aura=ctx.createRadialGradient(cx,cy,rx*.12,cx,cy,rx*1.55);aura.addColorStop(0,"rgba(55,145,220,.17)");aura.addColorStop(.62,"rgba(75,64,170,.08)");aura.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(this.rotation*.13);ctx.translate(-cx,-cy);this.drawBrain(ctx,cx,cy,rx,ry);ctx.restore();
+    const limit=Math.min(this.edges.length,5500);for(let i=0;i<limit;i++){const [a,b]=this.edges[i];if(q&&(!visible(a)||!visible(b)))continue;const p=projected.get(a),t=projected.get(b);if(p.z<-.62&&t.z<-.62)continue;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo((p.x+t.x)/2,(p.y+t.y)/2-4,t.x,t.y);ctx.strokeStyle=q?"rgba(160,235,255,.52)":"rgba(128,213,255,"+(.035+Math.max(p.z,t.z)*.035)+")";ctx.lineWidth=.55;ctx.stroke();}
+    const visibleNodes=this.nodes.filter(visible).sort((a,b)=>projected.get(a).z-projected.get(b).z);for(const n of visibleNodes){const p=projected.get(n),nx=(p.x-cx)/rx,ny=(p.y-cy)/ry;if(nx*nx+ny*ny*1.18>1.02)continue;const r=Math.max(1,Math.min(3.4,1.15+Math.sqrt(n.degree)*.24))*p.perspective,hue=this.hash(n.folder)%48+184;ctx.beginPath();ctx.arc(p.x,p.y,r*2.8,0,Math.PI*2);ctx.fillStyle="hsla("+hue+",90%,72%,"+(n===this.selected ? .27 : .07)+")";ctx.fill();ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle="hsla("+hue+",88%,"+(p.z>0?77:52)+"%,"+(.42+(p.z+1)*.22)+")";ctx.fill();if(n===this.selected){ctx.beginPath();ctx.arc(p.x,p.y,r+6,0,Math.PI*2);ctx.strokeStyle="#fff";ctx.lineWidth=1.4;ctx.stroke();}}
   }
 
   animate(now){

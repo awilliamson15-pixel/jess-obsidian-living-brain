@@ -22,6 +22,8 @@ class LivingBrainView extends ItemView {
     refresh.addEventListener("click",()=>void this.refresh());
     this.status=root.createDiv({cls:"jlb-status",text:"Connecting to the vault…"});
     this.wrap=root.createDiv({cls:"jlb-canvas-wrap"});
+    this.glCanvas=this.wrap.createEl("canvas",{cls:"jlb-gl-canvas"});
+    this.initGL();
     this.canvas=this.wrap.createEl("canvas",{cls:"jlb-canvas"});
     this.ctx=this.canvas.getContext("2d");
     this.detail=root.createDiv({cls:"jlb-detail",text:"Drag to rotate · Pinch or scroll to zoom · Tap a memory to open it"});
@@ -69,8 +71,61 @@ class LivingBrainView extends ItemView {
     if(!this.canvas||!this.wrap)return;
     const r=this.wrap.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);
     this.canvas.width=Math.max(1,Math.floor(r.width*d));this.canvas.height=Math.max(1,Math.floor(r.height*d));
+    if(this.glCanvas){this.glCanvas.width=this.canvas.width;this.glCanvas.height=this.canvas.height;this.glCanvas.style.width=r.width+"px";this.glCanvas.style.height=r.height+"px";this.drawGL();}
     this.canvas.style.width=r.width+"px";this.canvas.style.height=r.height+"px";
     this.ctx.setTransform(d,0,0,d,0,0);this.draw();
+  }
+
+  initGL(){
+    const gl=this.glCanvas.getContext("webgl",{alpha:true,antialias:true,powerPreference:"low-power"})||this.glCanvas.getContext("experimental-webgl");
+    if(!gl){this.gl=null;return;}
+    this.gl=gl;
+    const vs=`attribute vec3 aPosition;
+      uniform float uRotation; uniform float uAspect;
+      varying vec3 vNormal; varying vec3 vPos;
+      void main(){
+        vec3 p=aPosition;
+        float fissure=exp(-pow(p.x*17.0,2.0))*0.105;
+        float folds=sin(p.y*35.0+sin(p.z*13.0))*sin(p.z*29.0+p.y*8.0)*0.012;
+        float ridges=sin(p.y*17.0+p.x*9.0)*sin(p.z*21.0-p.x*7.0)*0.009;
+        p.x*=0.91; p.y*=0.82; p.z*=0.73;
+        p.x*=1.0-fissure; p+=normalize(p)*(folds+ridges);
+        float c=cos(uRotation),s=sin(uRotation);
+        p=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);
+        vPos=p; vNormal=normalize(vec3(p.x*1.0,p.y*1.18,p.z*1.35));
+        gl_Position=vec4(p.x*uAspect*0.83,p.y*0.83,p.z*0.42,1.0);
+      }`;
+    const fs=`precision mediump float; varying vec3 vNormal; varying vec3 vPos;
+      void main(){
+        vec3 n=normalize(vNormal); vec3 light=normalize(vec3(-0.45,0.72,0.8));
+        float diffuse=max(dot(n,light),0.0);
+        float rim=pow(1.0-max(dot(n,vec3(0.0,0.0,1.0)),0.0),2.0);
+        float grooves=0.5+0.5*sin(vPos.y*42.0+sin(vPos.z*20.0))*sin(vPos.z*36.0);
+        vec3 base=mix(vec3(0.055,0.12,0.27),vec3(0.20,0.48,0.68),diffuse);
+        base+=vec3(0.12,0.20,0.31)*grooves*0.20;
+        base+=vec3(0.12,0.35,0.55)*rim*0.55;
+        gl_FragColor=vec4(base,0.83);
+      }`;
+    const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
+    try{
+      const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vs));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+      this.glProgram=program;gl.useProgram(program);
+      const verts=[],indices=[],lat=54,lon=72;
+      for(let y=0;y<=lat;y++){const v=y/lat,phi=v*Math.PI;for(let x=0;x<=lon;x++){const u=x/lon,theta=u*Math.PI*2;verts.push(Math.sin(phi)*Math.cos(theta),Math.cos(phi),Math.sin(phi)*Math.sin(theta));}}
+      for(let y=0;y<lat;y++)for(let x=0;x<lon;x++){const a=y*(lon+1)+x,b=a+lon+1;indices.push(a,b,a+1,b,b+1,a+1);}
+      const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
+      const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
+      const loc=gl.getAttribLocation(program,"aPosition");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0);
+      this.glIndexCount=indices.length;this.glRotation=gl.getUniformLocation(program,"uRotation");this.glAspect=gl.getUniformLocation(program,"uAspect");
+      gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    }catch(err){this.gl=null;console.error("Jess Living Brain WebGL setup failed",err);}
+  }
+  drawGL(){
+    if(!this.gl||!this.glCanvas)return;
+    const gl=this.gl,w=this.glCanvas.width,h=this.glCanvas.height;gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(this.glProgram);gl.uniform1f(this.glRotation,this.rotation);gl.uniform1f(this.glAspect,h?Math.min(1.35,w/h):1);
+    gl.drawElements(gl.TRIANGLES,this.glIndexCount,gl.UNSIGNED_SHORT,0);
   }
 
   project(n,cx,cy,rx,ry){
@@ -145,7 +200,7 @@ class LivingBrainView extends ItemView {
 
   animate(now){
     if(this.paused||!this.canvas?.isConnected)return;
-    if(now-this.last>50&&!this.drag){this.last=now;this.rotation+=.0024;this.draw();}
+    if(now-this.last>50&&!this.drag){this.last=now;this.rotation+=.0024;this.drawGL();this.draw();}
     this.raf=requestAnimationFrame(t=>this.animate(t));
   }
   point(e){const r=this.canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
@@ -153,7 +208,7 @@ class LivingBrainView extends ItemView {
   pointerMove(e){
     if(!this.drag)return;const dx=e.clientX-this.drag.lx,dy=e.clientY-this.drag.ly;
     if(Math.abs(e.clientX-this.drag.x)+Math.abs(e.clientY-this.drag.y)>5)this.drag.moved=true;
-    if(this.drag.moved){this.rotation+=dx*.008;this.pan.y+=dy*.22;this.draw();}
+    if(this.drag.moved){this.rotation+=dx*.008;this.pan.y+=dy*.22;this.drawGL();this.draw();}
     this.drag.lx=e.clientX;this.drag.ly=e.clientY;
   }
   pointerUp(e){
@@ -162,7 +217,7 @@ class LivingBrainView extends ItemView {
     const cx=w/2+this.pan.x,cy=h/2+this.pan.y,rx=Math.max(65,Math.min(w*.38,h*.49,300))*this.scale,ry=rx*.77;
     let best=null,dist=Infinity;
     for(const n of this.nodes){const v=this.project(n,cx,cy,rx*.91,ry*.91),d=Math.hypot(v.x-p.x,v.y-p.y);if(d<dist){dist=d;best=n;}}
-    if(best&&dist<25){this.selected=best;this.showDetail(best);this.draw();}
+    if(best&&dist<25){this.selected=best;this.showDetail(best);this.drawGL();this.draw();}
   }
   showDetail(n){
     this.detail.empty();this.detail.createDiv({cls:"jlb-detail-title",text:n.name});

@@ -149,28 +149,7 @@ class LivingBrainView extends ItemView {
     aura.addColorStop(0,"rgba(45,132,195,.18)");aura.addColorStop(.58,"rgba(87,55,175,.10)");aura.addColorStop(1,"rgba(0,0,0,0)");
     ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
 
-    // Anatomical-inspired twin hemispheres with layered folds.
-    ctx.save();ctx.translate(cx,cy);
-    const shell=ctx.createRadialGradient(-rx*.27,-ry*.43,4,0,0,rx*1.12);
-    shell.addColorStop(0,"rgba(129,211,244,.32)");shell.addColorStop(.42,"rgba(65,119,193,.26)");shell.addColorStop(1,"rgba(30,37,96,.12)");
-    ctx.fillStyle=shell;ctx.strokeStyle="rgba(132,207,244,.52)";ctx.lineWidth=1.4;
-    ctx.beginPath();ctx.moveTo(0,-ry*.91);
-    ctx.bezierCurveTo(-rx*.13,-ry*1.12,-rx*.89,-ry*1.04,-rx*.99,-ry*.36);
-    ctx.bezierCurveTo(-rx*1.08,ry*.26,-rx*.69,ry*.86,-rx*.18,ry*.84);
-    ctx.bezierCurveTo(-rx*.07,ry*.83,-rx*.06,ry*.96,0,ry*.94);
-    ctx.bezierCurveTo(rx*.06,ry*.96,rx*.07,ry*.83,rx*.18,ry*.84);
-    ctx.bezierCurveTo(rx*.69,ry*.86,rx*1.08,ry*.26,rx*.99,-ry*.36);
-    ctx.bezierCurveTo(rx*.89,-ry*1.04,rx*.13,-ry*1.12,0,-ry*.91);ctx.closePath();ctx.fill();ctx.stroke();
-    for(const side of [-1,1]){
-      for(let i=0;i<9;i++){
-        const yy=-ry*.69+i*ry*.165,bulge=(i%3)*.035;
-        ctx.beginPath();ctx.moveTo(side*rx*.10,yy);
-        ctx.bezierCurveTo(side*rx*.26,yy-ry*.19,side*rx*(.48+bulge),yy-ry*.12,side*rx*(.78-bulge),yy+ry*.035);
-        ctx.strokeStyle="rgba(158,220,250,"+(.12+(i%3)*.025)+")";ctx.lineWidth=1.35;ctx.stroke();
-      }
-    }
-    ctx.beginPath();ctx.moveTo(0,-ry*.83);ctx.bezierCurveTo(-rx*.035,-ry*.3,rx*.035,ry*.3,0,ry*.84);
-    ctx.strokeStyle="rgba(5,13,38,.66)";ctx.lineWidth=3;ctx.stroke();ctx.restore();
+    // The WebGL canvas beneath this transparent layer renders the rotating brain mesh.
 
     // Real Obsidian wikilinks, depth-sorted and culled for mobile.
     const limit=Math.min(this.edges.length,5500);

@@ -1,0 +1,40 @@
+name: Publish Obsidian plugin assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to attach plugin files to"
+        required: true
+        default: "v0.4.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Verify plugin files
+        run: |
+          test -s manifest.json
+          test -s main.js
+          test -s styles.css
+          node -e "const m=require('./manifest.json'); if (!m.version) process.exit(1); console.log('Plugin version:', m.version)"
+
+      - name: Attach files to GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          TAG="${INPUT_TAG:-$REF_NAME}"
+          gh release upload "$TAG" manifest.json main.js styles.css --clobber

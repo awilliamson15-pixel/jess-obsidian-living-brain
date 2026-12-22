@@ -47,7 +47,7 @@ class LivingBrainView extends ItemView {
     });
     this.search.addEventListener("input", () => this.draw());
     const refresh = controls.createEl("button", { text: "Refresh", cls: "jlb-button" });
-    refresh.addEventListener("click", () => void this.loadGraph());
+    refresh.addEventListener("click", () => void this.refresh());
 
     this.status = root.createDiv({ cls: "jlb-status", text: "Reading vault…" });
     this.canvasWrap = root.createDiv({ cls: "jlb-canvas-wrap" });

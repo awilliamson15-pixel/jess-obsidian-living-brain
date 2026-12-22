@@ -233,14 +233,10 @@ module.exports=class JessLivingBrainPlugin extends Plugin{
     // a right leaf can leave the view cramped between Obsidian side panes.
     let leaf=this.app.workspace.getLeavesOfType(VIEW)[0];
     if(leaf){
-      const inMain=this.app.workspace.getLeavesOfType(VIEW).find(item=>item.getRoot()==="main");
-      if(inMain) leaf=inMain;
-      else {
-        const state=leaf.getViewState();
-        this.app.workspace.detachLeavesOfType(VIEW);
-        leaf=this.app.workspace.getLeaf("tab");
-        await leaf.setViewState(state);
-      }
+      const state=leaf.getViewState();
+      this.app.workspace.detachLeavesOfType(VIEW);
+      leaf=this.app.workspace.getLeaf("tab");
+      await leaf.setViewState(state);
     } else {
       leaf=this.app.workspace.getLeaf("tab");
       await leaf.setViewState({type:VIEW,active:true});

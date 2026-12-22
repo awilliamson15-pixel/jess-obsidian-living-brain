@@ -1,9 +1,9 @@
 {
   "id": "jess-living-brain",
   "name": "Jess Living Brain",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "minAppVersion": "1.5.0",
-  "description": "An animated, vault-native brain-inspired knowledge map for Jess's Obsidian vault.",
+  "description": "A live WebGL brain-shaped knowledge map of Jess's Obsidian vault.",
   "author": "Aidan",
   "isDesktopOnly": false
 }

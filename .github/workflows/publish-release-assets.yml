@@ -45,5 +45,5 @@ jobs:
           else
             TAG="v$(node -p "require('./manifest.json').version")"
           fi
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Jess Living Brain $TAG" --notes "Anatomical cortical brain with vault-integrated neural network."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Jess Living Brain $TAG" --notes "A map you can read, a Home page and one look for every note."
           gh release upload "$TAG" manifest.json main.js styles.css --clobber

@@ -1,24 +1,15 @@
 # Jess Living Brain
 
-An Obsidian plugin prototype that visualises the active vault as an animated, brain-inspired knowledge map.
+An Obsidian plugin that gives one vault a map you can read, a Home page and one look. Works on iPhone, iPad and desktop.
 
-## Features
-- Reads Markdown notes and resolved internal Obsidian wikilinks from the active vault.
-- Renders a shaded, rotating brain-shaped surface with a custom WebGL mesh and procedural cortical folds; overlays real vault notes and wikilink pathways in depth-projected space.
-- Uses real internal links as connecting pathways.
-- Animates slow rotation and supports touch/drag rotation, scroll zoom, search, note inspection and opening notes.
-- Pauses animation when the document is hidden.
-- Does not edit, move, delete, or upload vault notes.
+- **Brain map**: every note is a dot inside its area, the most linked ones in the middle. Tap an area to zoom in, tap a note to see what it links to, pinch and drag to move. The search box lights up matches.
+- **Home**: opens the vault's `Home.md` when Obsidian starts (switch it off in the plugin's settings).
+- **The look**: six colours, used the same way for the map, the folders, the front page and Obsidian's own graph. On first run it sets the graph's filters and colours, hides the property box and the doubled title on top of notes. "Reset the look" in the settings puts it back.
 
-## Current engineering status
-Version 0.4.0 adds a genuine hardware-rendered WebGL surface mesh with procedural folds, lighting and continuous rotation. Note nodes and wikilink pathways remain a transparent canvas overlay. It is not a medical/anatomical brain model, does not use Three.js, and has not yet been tested inside the user's iPhone Obsidian installation. Devices without WebGL fall back to the 2D note overlay; visual quality and performance must be checked in a duplicate vault. Performance and touch behaviour must be validated against a duplicate vault before production use.
+It never edits, moves or uploads notes. It writes only its own settings and the graph's settings.
 
-## Manual test installation
-1. Back up the vault or make a duplicate test vault.
-2. In the test vault, create `.obsidian/plugins/jess-living-brain/`.
-3. Copy `manifest.json`, `main.js` and `styles.css` from this repository into that folder.
-4. Reload Obsidian, enable **Jess Living Brain** in Community Plugins, and open it from the ribbon icon or command palette.
-5. Test note search and opening, rotation, scrolling/zoom, and refresh. Report device and any console errors before using it in the main vault.
+## Install or update
+With BRAT, add `awilliamson15-pixel/jess-obsidian-living-brain`. BRAT updates it when Obsidian starts, or run "BRAT: Check for updates to all beta plugins and UPDATE".
 
-## Privacy and safety
-The plugin reads local vault metadata and note paths through Obsidian APIs. It does not send note contents to a remote service. Keep the repository private if desired. Do not install into the only copy of a production vault until testing is complete.
+## Release
+Raise `version` in `manifest.json` and merge to `main`: the workflow makes the release BRAT reads.

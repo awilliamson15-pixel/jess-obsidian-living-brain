@@ -17,14 +17,14 @@ const AREAS = [
   ["Live/Strategies", "Strategies", "trading"], ["Live/Trades", "Trades", "trading"], ["Trading", "Trading", "trading"],
   ["Live/Findings", "Findings", "research"], ["Live/Concepts", "Concepts", "research"], ["Live/Clippings", "Clippings", "research"],
   ["Live/Ideas", "Research", "research"], ["Research", "Research", "research"],
-  ["Live/Days", "Jess's days", "jess"], ["Live", "Jess right now", "jess"], ["Jess", "Jess", "jess"], ["Boss", "Jarvis", "jess"],
+  ["Live/Days", "Jess's days", "jess"], ["Live", "Jess now", "jess"], ["Jess", "Jess", "jess"], ["Boss", "Jarvis", "jess"],
   ["Risk", "Risk", "rules"], ["Rules", "Rules", "rules"], ["Lessons", "Rules", "rules"],
   ["Plans", "Plans", "plans"], ["Decisions", "Decisions", "plans"], ["Team", "Team", "plans"], ["Log", "Work log", "plans"],
   ["Library", "Code and docs", "machine"], ["Servers", "Servers", "machine"], ["Dashboard", "Website", "machine"],
 ];
 const SKIP = ["Templates/", "Bases/"];
 const MAXDOT = 9;                      // a note never grows past this on screen, so its name has room
-const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+const HEAD = 46;                       // the strip at the top of a tile that holds its name and count
 
 function areaOf(path) {
   let best = null;
@@ -33,15 +33,32 @@ function areaOf(path) {
   return path.includes("/") ? { label: path.split("/")[0], group: "plans" } : { label: "Front pages", group: "jess" };
 }
 
-// Put circles down biggest first, each at the first free spot on a spiral. `squash` below 1 makes the pack tall, for phones.
-function pack(circles, gap, squash) {
-  const done = [];
-  for (const c of [...circles].sort((a, b) => b.r - a.r || (a.label < b.label ? -1 : 1))) {
-    for (let i = 0; ; i++) {
-      const d = 3.2 * Math.sqrt(i), t = i * GOLDEN, x = d * Math.cos(t) * squash, y = d * Math.sin(t) / squash;
-      if (done.every(o => Math.hypot(o.x - x, o.y - y) >= o.r + c.r + gap)) { c.x = x; c.y = y; done.push(c); break; }
+// Share a rectangle out between items by weight, keeping every piece as square as it can (a "squarified" treemap).
+function share(items, x, y, w, h) {
+  let rest = [...items].sort((a, b) => b.v - a.v || (a.label < b.label ? -1 : 1));
+  const sum = l => l.reduce((t, i) => t + i.v, 0), per = w * h / (sum(rest) || 1);
+  while (rest.length) {
+    const side = Math.min(w, h); let row = [], best = Infinity;
+    for (let n = 1; n <= rest.length; n++) {
+      const r = rest.slice(0, n), t = sum(r) * per / side, worst = Math.max(...r.map(i => { const q = i.v * per / t; return Math.max(q / t, t / q); }));
+      if (worst > best) break; best = worst; row = r;
     }
+    const t = sum(row) * per / side; let o = 0;
+    for (const i of row) {
+      const q = i.v * per / t;
+      if (w < h) { i.x = x + o; i.y = y; i.w = q; i.h = t; } else { i.x = x; i.y = y + o; i.w = t; i.h = q; }
+      o += q;
+    }
+    if (w < h) { y += t; h -= t; } else { x += t; w -= t; }
+    rest = rest.slice(row.length);
   }
+}
+// Notes as rows of dots, most linked first, as large as the space allows.
+function dots(notes, x, y, w, h, most) {
+  const n = notes.length; let s = Math.min(most, Math.sqrt(w * h / n));
+  while (s > .5 && Math.floor(w / s) * Math.floor(h / s) < n) s *= .985;
+  const cols = Math.max(1, Math.floor(w / s));
+  [...notes].sort((a, b) => b.deg - a.deg || (a.name < b.name ? -1 : 1)).forEach((o, i) => { o.x = x + (i % cols + .5) * s; o.y = y + (Math.floor(i / cols) + .5) * s; o.r = s * .34; });
 }
 
 class BrainMap extends ItemView {
@@ -53,6 +70,8 @@ class BrainMap extends ItemView {
   getViewType() { return VIEW; }
   getDisplayText() { return "Brain map"; }
   getIcon() { return "orbit"; }
+  getState() { return Object.assign(super.getState(), { area: this.open || null }); }     // so Back from a note returns to the list it came from
+  async setState(state, result) { await super.setState(state, result); this.openArea(this.areas?.find(a => a.label === state?.area) || null); }
 
   async onOpen() {
     const root = this.contentEl; root.empty(); root.addClass("jlb-root");
@@ -61,12 +80,13 @@ class BrainMap extends ItemView {
     this.whole = bar.createEl("button", { cls: "jlb-btn", text: "Whole map" });
     const home = bar.createEl("button", { cls: "jlb-btn", text: "Home" });
     this.wrap = root.createDiv({ cls: "jlb-wrap" });
-    this.canvas = this.wrap.createEl("canvas", { cls: "jlb-canvas", attr: { "aria-label": "Map of every note, grouped by area" } });
+    this.canvas = this.wrap.createEl("canvas", { cls: "jlb-canvas", text: "Map of every note, grouped by area" });
     this.ctx = this.canvas.getContext("2d");
     this.results = this.wrap.createDiv({ cls: "jlb-results jlb-off" });
+    this.list = this.wrap.createDiv({ cls: "jlb-list jlb-off" });
     this.card = this.wrap.createDiv({ cls: "jlb-card jlb-off" });
     this.registerDomEvent(this.search, "input", () => this.find());
-    this.registerDomEvent(this.whole, "click", () => { this.pick(null); this.search.value = ""; this.find(); this.fly(this.fitAll()); });
+    this.registerDomEvent(this.whole, "click", () => { this.openArea(null); this.pick(null); this.search.value = ""; this.find(); this.fly(this.fitAll()); });
     this.registerDomEvent(home, "click", () => void this.plugin.openHome());
     this.registerDomEvent(this.canvas, "pointerdown", e => this.down(e));
     this.registerDomEvent(this.canvas, "pointermove", e => this.move(e));
@@ -107,46 +127,37 @@ class BrainMap extends ItemView {
     this.notes = [...byPath.values()]; for (const n of this.notes) n.deg = n.to.size;
     this.areas = [...areas.values()]; this.byPath = byPath;
     if (this.sel) this.sel = byPath.get(this.sel.path) || null;
-    this.layout(); if (first) this.fit = true; else this.draw();
+    this.layout(); if (this.open && !first) { const top = this.list.scrollTop, busy = this.list.querySelector("details[open]"); if (!busy) { this.openArea(this.areas.find(a => a.label === this.open) || null); this.list.scrollTop = top; } }
+    if (first) this.fit = true; else this.draw();
   }
 
-  layout() {
-    const w = this.wrap.clientWidth || 390, h = (this.wrap.clientHeight || 700) - (Platform.isPhone ? 92 : 0);
-    const squash = Math.max(.72, Math.min(1.35, Math.sqrt(w / h)));
-    this.laidFor = squash;
-    const seed = (disc, notes, cx, cy) => {               // most linked note in the middle, the rest spiral out like a sunflower
-      const step = disc.r * .9 / Math.sqrt(notes.length + .5), size = Math.min(5, step * .62);
-      [...notes].sort((a, b) => b.deg - a.deg || (a.name < b.name ? -1 : 1)).forEach((n, i) => {
-        const d = step * Math.sqrt(i + (notes.length > 1 ? .25 : 0)), t = i * GOLDEN;
-        n.x = cx + d * Math.cos(t); n.y = cy + d * Math.sin(t); n.r = size;
-      });
-    };
+  space() { return { w: this.wrap.clientWidth || 390, h: (this.wrap.clientHeight || 700) - (Platform.isPhone ? 92 : 0) }; }   // Obsidian's bar floats over the bottom on a phone
+  layout() {                                              // one tile per area, areas of a colour side by side, filling the screen
+    const { w, h } = this.space(); this.laidFor = { w, h };
+    const inset = (t, by) => { t.x += by; t.y += by; t.w = Math.max(1, t.w - by * 2); t.h = Math.max(1, t.h - by * 2); };
+    for (const a of this.areas) { a.v = Math.pow(a.notes.length, .42) + 1.2; a.kids = null; }      // softened, or the small areas vanish
+    const groups = Object.keys(GROUPS).map(g => ({ label: g, all: this.areas.filter(a => a.group === g) })).filter(g => g.all.length);
+    for (const g of groups) g.v = g.all.reduce((t, a) => t + a.v, 0);
+    share(groups, 8, 8, w - 16, h - 16);
+    for (const g of groups) { inset(g, 2); share(g.all, g.x, g.y, g.w, g.h); }
     for (const a of this.areas) {
-      a.kids = null; a.r = 26 + 2.5 * Math.sqrt(a.notes.length);
-      if (a.label !== "Strategies") continue;
+      inset(a, 1.5); a.low = a.h < 78;                     // a low tile puts its dots beside the count
+      const x = a.x + (a.low ? 27 : 8), y = a.y + (a.low ? 28 : HEAD), iw = Math.max(4, a.x + a.w - 6 - x), ih = Math.max(4, a.y + a.h - 5 - y);
+      if (a.label !== "Strategies") { dots(a.notes, x, y, iw, ih, 11); continue; }
       const fam = new Map();
-      for (const n of a.notes) { if (!fam.has(n.family)) fam.set(n.family, { label: n.family, group: a.group, notes: [] }); fam.get(n.family).notes.push(n); }
-      a.kids = [...fam.values()]; for (const k of a.kids) k.r = 5 + 2 * Math.sqrt(k.notes.length);
-      pack(a.kids, 3, 1);
-      a.r = Math.max(...a.kids.map(k => Math.hypot(k.x, k.y) + k.r)) + 7;
-    }
-    pack(this.areas, 15, squash);
-    for (const a of this.areas) {
-      if (!a.kids) { seed(a, a.notes, a.x, a.y); continue; }
-      for (const k of a.kids) { k.x += a.x; k.y += a.y; seed(k, k.notes, k.x, k.y); }
+      for (const n of a.notes) { if (!fam.has(n.family)) fam.set(n.family, { label: n.family, group: a.group, kid: true, notes: [] }); fam.get(n.family).notes.push(n); }
+      a.kids = [...fam.values()]; for (const k of a.kids) k.v = k.notes.length + 3;
+      share(a.kids, x, y, iw, ih);
+      for (const k of a.kids) { inset(k, .5); const top = Math.min(4, k.h * .2); dots(k.notes, k.x + .8, k.y + top, Math.max(1, k.w - 1.6), Math.max(1, k.h - top - .8), 5); }
     }
     this.discs = this.areas.flatMap(a => [a, ...(a.kids || [])]);
-    const pairs = new Map();
-    for (const n of this.notes) for (const t of n.to) if (n.area < t.area) { const k = n.area + "|" + t.area; pairs.set(k, (pairs.get(k) || 0) + 1); }
-    const at = new Map(this.areas.map(a => [a.label, a]));
-    this.roads = [...pairs].sort((a, b) => b[1] - a[1]).slice(0, 26).map(([k, n]) => { const [a, b] = k.split("|"); return { a: at.get(a), b: at.get(b), n }; });
   }
 
   resize() {
     const w = this.wrap.clientWidth, h = this.wrap.clientHeight, d = Math.min(window.devicePixelRatio || 1, 2.5); if (!w || !h) return;
     this.canvas.width = Math.round(w * d); this.canvas.height = Math.round(h * d); this.dpr = d;
-    const squash = Math.max(.72, Math.min(1.35, Math.sqrt(w / (h - (Platform.isPhone ? 92 : 0)))));
-    if (Math.abs(squash - this.laidFor) > .08) { this.layout(); this.fit = true; }
+    const now = this.space(), was = this.laidFor;           // the keyboard also changes the height: leave the tiles alone while he types
+    if ((now.w !== was.w || Math.abs(now.h - was.h) > 24) && document.activeElement !== this.search) { this.layout(); this.fit = true; }
     if (this.fit) { this.fit = false; this.cam = this.fitAll(); }
     this.draw();
   }
@@ -155,11 +166,8 @@ class BrainMap extends ItemView {
     const k = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (y1 - y0));
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 + under / 2 / k, k };
   }
-  fitAll() {
-    const e = this.areas; if (!e?.length) return { x: 0, y: 0, k: 1 };
-    return this.box(Math.min(...e.map(a => a.x - a.r)), Math.min(...e.map(a => a.y - a.r)) - 6, Math.max(...e.map(a => a.x + a.r)), Math.max(...e.map(a => a.y + a.r)) + 14, 10);
-  }
-  fitDisc(d) { return this.box(d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r, 34); }
+  fitAll() { const l = this.laidFor; return l ? this.box(0, 0, l.w, l.h, 0) : { x: 0, y: 0, k: 1 }; }
+  fitDisc(d) { return this.box(d.x, d.y, d.x + d.w, d.y + d.h, 12); }
 
   fly(to) {
     cancelAnimationFrame(this.raf);
@@ -203,20 +211,45 @@ class BrainMap extends ItemView {
   up(e) {
     if (!this.fingers.delete(e.pointerId) || this.moved || this.fingers.size) return;
     const p = this.at(e), w = this.toWorld(p); let best = null, d = 22 / this.cam.k;
-    const inside = this.discs.filter(c => Math.hypot(c.x - w.x, c.y - w.y) <= c.r).pop();
-    const big = inside && inside.r * this.cam.k * 2 > Math.min(this.wrap.clientWidth, this.wrap.clientHeight) * .55;
-    if (big && !(inside.kids)) for (const n of inside.notes) { const q = Math.hypot(n.x - w.x, n.y - w.y); if (q < d) { d = q; best = n; } }
+    const has = t => w.x >= t.x && w.x <= t.x + t.w && w.y >= t.y && w.y <= t.y + t.h, close = t => this.cam.k > this.fitDisc(t).k * .8;
+    const area = this.areas.find(has), kid = area?.kids && close(area) && area.kids.find(has), inside = kid || area;
+    const big = inside && close(inside);
+    if (big && !inside.kids) for (const n of inside.notes) { const q = Math.hypot(n.x - w.x, n.y - w.y); if (q < d) { d = q; best = n; } }
     if (best) this.pick(best);
-    else if (inside && !big) { this.pick(null); this.fly(this.fitDisc(inside)); }
+    else if (area && !close(area)) this.openArea(area);
+    else if (kid && !big) { this.pick(null); this.fly(this.fitDisc(kid)); }
     else if (this.sel) this.pick(null);
     else if (!inside) this.fly(this.fitAll());
+  }
+
+  // A tapped tile opens as a plain list: newest first where names carry a date, otherwise most linked first.
+  openArea(a) {
+    this.open = a ? a.label : null; this.list.empty(); this.list.toggleClass("jlb-off", !a); if (!a) return;
+    this.pick(null); this.list.className = "jlb-list jlb-" + a.group; this.list.scrollTop = 0;
+    const head = this.list.createDiv({ cls: "jlb-head" }), words = head.createDiv();
+    words.createDiv({ cls: "jlb-title", text: a.label }); words.createDiv({ cls: "jlb-meta", text: a.notes.length.toLocaleString() + (a.notes.length === 1 ? " note" : " notes") });
+    head.createEl("button", { cls: "jlb-btn", text: "Back to map" }).addEventListener("click", () => this.openArea(null));
+    const day = n => (n.name.match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
+    const rows = (box, notes) => {
+      const dated = notes.filter(day).length > notes.length / 2;
+      for (const n of [...notes].sort((x, y) => (dated ? day(y).localeCompare(day(x)) : 0) || y.deg - x.deg || x.name.localeCompare(y.name))) {
+        const b = box.createEl("button", { cls: "jlb-hit", text: a.kids ? n.name.replace(/^Strategy /, "") : n.name });
+        b.addEventListener("click", () => { const f = this.app.vault.getAbstractFileByPath(n.path); if (f instanceof TFile) void this.app.workspace.getLeaf(false).openFile(f); });
+      }
+    };
+    if (!a.kids) return rows(this.list, a.notes);
+    for (const k of [...a.kids].sort((x, y) => y.notes.length - x.notes.length)) {      // strategies: one line per family, opened on a tap
+      if (k.notes.length === 1) { rows(this.list, k.notes); continue; }
+      const d = this.list.createEl("details"), top = d.createEl("summary", { cls: "jlb-fam" }); top.createSpan({ text: k.label }); top.createSpan({ cls: "jlb-where", text: String(k.notes.length) });
+      d.addEventListener("toggle", () => { if (d.open && d.childElementCount === 1) rows(d, k.notes); });
+    }
   }
 
   find() {
     const q = this.search.value.trim().toLowerCase(); this.results.empty();
     if (!q) { this.hits = null; this.results.addClass("jlb-off"); this.draw(); return; }
     const words = q.split(/\s+/), found = this.notes.filter(n => { const s = n.path.toLowerCase(); return words.every(w => s.includes(w)); });
-    this.hits = new Set(found);
+    this.hits = new Set(found); this.openArea(null);
     const rank = n => (n.name.toLowerCase().startsWith(q) ? 0 : n.name.toLowerCase().includes(q) ? 1 : 2);
     found.sort((a, b) => rank(a) - rank(b) || b.deg - a.deg);
     this.results.removeClass("jlb-off");
@@ -249,19 +282,11 @@ class BrainMap extends ItemView {
   draw() {
     const c = this.ctx, w = this.wrap?.clientWidth, h = this.wrap?.clientHeight; if (!c || !w || !this.areas) return;
     const k = this.cam.k; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, w, h);
-    const seen = d => { const p = this.toScreen(d), r = d.r * k; return p.x + r > 0 && p.x - r < w && p.y + r > 0 && p.y - r < h; };
-    const quiet = this.hits || this.sel;
-    if (!quiet) for (const r of this.roads) {              // how much two areas refer to each other
-      const a = this.toScreen(r.a), b = this.toScreen(r.b), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      c.beginPath(); c.moveTo(a.x, a.y); c.quadraticCurveTo(mx + (b.y - a.y) * .16, my - (b.x - a.x) * .16, b.x, b.y);
-      c.strokeStyle = this.ink; c.globalAlpha = .1; c.lineWidth = Math.min(7, .6 + Math.sqrt(r.n) * .28); c.stroke();
-    }
+    const seen = d => { const p = this.toScreen(d); return p.x + d.w * k > 0 && p.x < w && p.y + d.h * k > 0 && p.y < h; };
     for (const d of this.discs) {
-      if (!seen(d)) continue; const p = this.toScreen(d), kid = !this.areas.includes(d);
-      c.beginPath(); c.arc(p.x, p.y, d.r * k, 0, 7);
-      if (!kid) { c.globalAlpha = 1; c.fillStyle = this.bg; c.fill(); }
-      c.fillStyle = this.col[d.group]; c.globalAlpha = kid ? .1 : .09; c.fill();
-      c.globalAlpha = kid ? .25 : .55; c.strokeStyle = this.col[d.group]; c.lineWidth = 1; c.stroke();
+      if (!seen(d)) continue; const p = this.toScreen(d); c.fillStyle = this.col[d.group];
+      c.globalAlpha = d.kid ? .1 : .15; c.fillRect(p.x, p.y, d.w * k, d.h * k);
+      if (!d.kid) { c.globalAlpha = 1; c.fillRect(p.x, p.y, d.w * k, 3); }
     }
     for (const d of this.discs) {
       if (d.kids || !seen(d)) continue; const small = d.notes[0].r * k < 1.1;
@@ -291,15 +316,18 @@ class BrainMap extends ItemView {
       c.globalAlpha = .9; c.strokeStyle = this.bg; c.lineWidth = 4; c.strokeText(text, x, y); c.globalAlpha = 1; c.fillStyle = colour; c.fillText(text, x, y); return true;
     };
     if (this.sel) { const p = this.toScreen(this.sel); put(this.sel.name, p.x, p.y - Math.min(MAXDOT, this.sel.r * k) - 15, 13, 600, this.ink, true); }
-    const min = Math.min(w, h);
-    for (const a of [...this.areas].sort((x, y) => y.r - x.r)) {           // the name of an area sits on its rim
-      if (!seen(a)) continue; const p = this.toScreen(a), r = a.r * k;
-      const size = Math.max(11, Math.min(17, r * .3)); if (r * 2 > min * 1.5) continue;
-      const y = p.y + r, slide = p.x > 0 && p.x < w; if (put(a.label, p.x, y, size, 650, this.ink, false, slide)) { if (r > 46) put(a.notes.length.toLocaleString(), p.x, y + size * 1.15, size * .8, 450, this.mute); }
-      else put(a.label, p.x, p.y - r, size, 650, this.ink, false, slide);
+    const name = (t, x, y, size, most, count) => {         // names start at the tile's left edge and stay on screen while any of it shows
+      c.font = "650 " + size + "px " + this.font; const tw = c.measureText(t.label).width;
+      if (tw > most) size *= most / tw; if (size < 8.5) return;
+      c.font = "650 " + size + "px " + this.font; put(t.label, x + c.measureText(t.label).width / 2, y, size, 650, this.ink, !t.kid);
+      if (!count) return; const s = String(t.notes.length); c.font = "450 12px " + this.font; put(s, x + c.measureText(s).width / 2, y + 17, 12, 450, this.col[t.group], true);
+    };
+    for (const a of this.areas) {
+      if (!seen(a)) continue; const p = this.toScreen(a), x = Math.max(0, p.x), y = Math.max(0, p.y), right = Math.min(w, p.x + a.w * k), foot = p.y + a.h * k;
+      if (right - x > 34 && foot - y > 30) name(a, x + 7, y + 18, Math.max(14, Math.min(17, 14 * Math.sqrt(k))), right - x - 12, foot - y > 44);
     }
     for (const a of this.areas) for (const d of a.kids || []) {
-      const r = d.r * k; if (r < 17 || !seen(d) || r * 2 > min * 1.5) continue; const p = this.toScreen(d); if (p.x > 0 && p.x < w) put(d.label, p.x, p.y + r - 2, Math.max(10, Math.min(15, r * .22)), 600, this.ink);
+      if (!seen(d) || d.w * k < 58 || d.h * k < 34) continue; const p = this.toScreen(d); if (p.x > -8) name(d, p.x + 4, p.y + 9, 11, d.w * k - 6);
     }
     let left = 90;                                        // note names appear as you get close, most linked first
     for (const d of this.discs) {
@@ -331,6 +359,11 @@ module.exports = class JessLivingBrainPlugin extends Plugin {
     this.addRibbonIcon("orbit", "Brain map", () => void this.activate());
     this.addCommand({ id: "open-jess-living-brain", name: "Open the brain map", callback: () => void this.activate() });
     this.addCommand({ id: "open-home", name: "Open Home", callback: () => void this.openHome() });
+    this.registerMarkdownPostProcessor((el, ctx) => {          // the way to the map from the front page
+      const top = ctx.sourcePath === HOME && el.querySelector("h1"); if (!top) return;
+      const b = createEl("button", { cls: "jlb-open", text: "Open the brain map" });
+      b.addEventListener("click", () => void this.activate()); top.after(b);
+    });
     this.addSettingTab(new LookSettings(this.app, this));
     this.paint(); this.registerEvent(this.app.workspace.on("css-change", () => this.paint()));
     const starting = !this.app.workspace.layoutReady;
